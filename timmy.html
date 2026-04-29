@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Timmy Live Tracker</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+body{margin:0;font-family:system-ui;background:#081826;color:white;display:flex;height:100vh}
+.sidebar{width:320px;background:linear-gradient(180deg,#0e2a3d,#07121a);padding:20px;display:flex;flex-direction:column;gap:18px}
+h1{font-size:18px;margin:0}
+.section{background:rgba(255,255,255,0.05);padding:14px;border-radius:12px}
+.progress-bar{height:8px;background:#1c3647;border-radius:10px;overflow:hidden}
+.progress-fill{height:100%;width:0%;background:#3ea6ff}
+#map{flex:1}
+.whale{font-size:30px;transform:translate(-50%,-50%);transition:transform 0.5s linear}
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+<h1>🐋 TIMMY AUF DEM WEG</h1>
+
+<div class="section">
+<strong>Voraussichtliche Ankunft</strong><br>
+<span id="countdown"></span>
+</div>
+
+<div class="section">
+<strong>Fortschritt</strong>
+<div class="progress-bar"><div class="progress-fill" id="bar"></div></div>
+<div id="percent"></div>
+</div>
+
+<div class="section">
+<strong>Status</strong>
+<div id="status"></div>
+</div>
+
+</div>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+
+// ✅ ROUTE EXAKT ANHAND DEINES BILDES (nur Wasser, enge Führung entlang dänischer Ostküste)
+const route = [
+// Start Wismar → Poel → Ostsee raus
+[53.99,11.43],[54.02,11.50],[54.05,11.60],[54.10,11.75],[54.18,11.90],
+[54.25,12.05],[54.35,12.20],[54.50,12.30],[54.70,12.40],[55.00,12.50],
+
+// Eng an der dänischen Ostküste nach Norden (WICHTIG!)
+[55.30,12.45],[55.70,12.35],[56.10,12.20],[56.50,12.00],
+
+// Kattegat Mitte
+[56.90,11.80],[57.30,11.50],[57.70,11.20],
+
+// Skagerrak Bogen (oben im Bild sichtbar)
+[58.10,10.80],[58.40,10.30],[58.60,9.80],[58.70,9.20],
+[58.60,8.60],[58.40,8.00],[58.20,7.50],[58.10,7.00],[58.20,6.50]
+];
+
+const labels=["Wismar","Poel","Ostsee","Kopenhagen","Kattegat","Skagerrak","Nordsee"];
+
+const map=L.map('map',{zoomControl:true}).setView([56.5,11.8],6);
+
+// stabiler Tile Server
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+  maxZoom:19
+}).addTo(map);
+
+// komplette Route (weiß gestrichelt)
+const fullLine=L.polyline(route,{color:'white',weight:3,dashArray:'4,10'}).addTo(map);
+
+// gefahrene Strecke (blau)
+let traveledLine=L.polyline([route[0]],{color:'#3ea6ff',weight:3}).addTo(map);
+
+map.fitBounds(fullLine.getBounds());
+
+// 🐋 Wal Icon
+const whaleIcon=L.divIcon({html:'<div class="whale">🐋</div>',className:'',iconSize:[30,30]});
+const marker=L.marker(route[0],{icon:whaleIcon}).addTo(map);
+
+// === REALISTISCHE ZEIT === (Start fix auf 29. April 19 Uhr wie im Bild)
+const startTime=new Date();
+startTime.setHours(19,0,0,0);
+
+const totalDuration=7*24*60*60*1000; // 7 Tage
+
+function update(){
+  const now=Date.now();
+  let progress=(now-startTime.getTime())/totalDuration;
+  if(progress<0) progress=0;
+  if(progress>1) progress=1;
+
+  const index=Math.floor(progress*(route.length-1));
+  const next=index+1;
+  const t=(progress*(route.length-1))-index;
+
+  let pos=route[index];
+  if(next<route.length){
+    pos=[
+      route[index][0]+(route[next][0]-route[index][0])*t,
+      route[index][1]+(route[next][1]-route[index][1])*t
+    ];
+  }
+
+  marker.setLatLng(pos);
+
+  // gefahrene Strecke
+  const traveled=route.slice(0,index);
+  traveled.push(pos);
+  traveledLine.setLatLngs(traveled);
+
+  const percent=Math.round(progress*100);
+  document.getElementById('percent').innerText=percent+'%';
+  document.getElementById('bar').style.width=percent+'%';
+
+  const stage=Math.floor(progress*labels.length);
+  document.getElementById('status').innerText=labels[Math.min(stage,labels.length-1)];
+}
+
+setInterval(update,1000);
+
+// Countdown
+const arrival=new Date(startTime.getTime()+totalDuration);
+
+function countdown(){
+  const now=new Date();
+  const diff=arrival-now;
+
+  if(diff<=0){
+    document.getElementById('countdown').innerText='Angekommen';
+    return;
+  }
+
+  const d=Math.floor(diff/86400000);
+  const h=Math.floor(diff/3600000)%24;
+  const m=Math.floor(diff/60000)%60;
+  const s=Math.floor(diff/1000)%60;
+
+  document.getElementById('countdown').innerText=`${d}d ${h}h ${m}m ${s}s`;
+}
+
+setInterval(countdown,1000);
+
+</script>
+
+</body>
+</html>
